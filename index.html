@@ -773,6 +773,14 @@
       binance:     { store: "1436799971", scheme: "bnc://" }
     };
 
+    // ===== Android: verified BROWSABLE URL schemes =====
+    // scheme = opens the app directly via Chrome intent (falls back to Play Store if not installed).
+    // No scheme = opens native Google Play Store page so the user can tap "فتح".
+    const ANDROID_SCHEMES = {
+      floosak: { scheme: "floosak", host: "open" },
+      binance: { scheme: "bnc", host: "" }
+    };
+
     const UA = navigator.userAgent || "";
     const IS_ANDROID = /Android/i.test(UA);
     const IS_IOS = /iPhone|iPad|iPod/i.test(UA) ||
@@ -802,9 +810,15 @@
       return `<img src="${item.logo}" alt="${item.name}" />`;
     }
 
-    function getAndroidIntentUrl(pkg) {
+    function getAndroidIntentUrl(item) {
+      const pkg = item.pkg;
       const fallback = `https://play.google.com/store/apps/details?id=${pkg}`;
-      return `intent://${pkg}#Intent;scheme=android-app;package=com.google.android.googlequicksearchbox;S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+      const cfg = ANDROID_SCHEMES[item.id];
+      if (cfg) {
+        const path = cfg.host || "";
+        return `intent://${path}#Intent;scheme=${cfg.scheme};package=${pkg};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+      }
+      return `intent://details?id=${pkg}#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
     }
 
     function copySync(text) {
@@ -878,7 +892,11 @@
       const n = `<span dir="ltr">${num}</span>`;
 
       if (IS_ANDROID && item.pkg) {
-        showToast(`تم نسخ الرقم (${n}) — جاري فتح ${item.name}`);
+        if (ANDROID_SCHEMES[item.id]) {
+          showToast(`تم نسخ الرقم (${n}) — جاري فتح ${item.name}`);
+        } else {
+          showToast(`تم نسخ الرقم (${n}) — اضغط "فتح" في Google Play ثم ألصق الرقم`, 6000);
+        }
         return;
       }
 
@@ -911,7 +929,7 @@
     function openButtonHtml(item, label = "نسخ وفتح") {
       const style = `background:${item.btnBg};color:${item.btnText};`;
       let href = "";
-      if (IS_ANDROID && item.pkg) href = getAndroidIntentUrl(item.pkg);
+      if (IS_ANDROID && item.pkg) href = getAndroidIntentUrl(item);
       else if (IS_IOS && !iosApp(item).scheme) href = storeUrl(item);
       return href
         ? `<a class="btn-primary open-btn" style="${style}" href="${href}">${label}</a>`
